@@ -8,31 +8,42 @@ public final class TransitModels {
     public static final class StopItem {
         public final String id;
         public final String name;
+        public final String kind;
         public final double lat;
         public final double lon;
+        public final int distanceM;
 
-        public StopItem(String id, String name, double lat, double lon) {
+        public StopItem(String id, String name, String kind, double lat, double lon, int distanceM) {
             this.id = id;
             this.name = name;
+            this.kind = kind;
             this.lat = lat;
             this.lon = lon;
+            this.distanceM = distanceM;
         }
     }
 
     public static final class Departure {
+        public final String tripId;
         public final String lineName;
         public final String product;
         public final String direction;
+        public final String stopName;
+        public final int stopDistanceM;
         public final long epochMillis;
         public final int delaySec;
         public final boolean realtime;
-        public final List<Integer> extraMinutes = new ArrayList<>();
+        public final List<Long> extraEpochs = new ArrayList<>();
 
-        public Departure(String lineName, String product, String direction,
-                         long epochMillis, int delaySec, boolean realtime) {
+        public Departure(String tripId, String lineName, String product, String direction,
+                         String stopName, int stopDistanceM, long epochMillis,
+                         int delaySec, boolean realtime) {
+            this.tripId = tripId;
             this.lineName = lineName;
             this.product = product;
             this.direction = direction;
+            this.stopName = stopName;
+            this.stopDistanceM = stopDistanceM;
             this.epochMillis = epochMillis;
             this.delaySec = delaySec;
             this.realtime = realtime;
@@ -52,20 +63,25 @@ public final class TransitModels {
     }
 
     public static final class Snapshot {
-        public final String stopName;
+        public final String headerLabel;
+        public final int stationCount;
         public final List<Departure> departures;
         public final WeatherInfo weather;
-        public final long updatedAtMillis;
+        public final long fetchedAtMillis;
         public final boolean live;
+        public final String apiSource;
         public final String statusMessage;
 
-        public Snapshot(String stopName, List<Departure> departures, WeatherInfo weather,
-                        long updatedAtMillis, boolean live, String statusMessage) {
-            this.stopName = stopName;
+        public Snapshot(String headerLabel, int stationCount, List<Departure> departures,
+                        WeatherInfo weather, long fetchedAtMillis, boolean live,
+                        String apiSource, String statusMessage) {
+            this.headerLabel = headerLabel;
+            this.stationCount = stationCount;
             this.departures = departures;
             this.weather = weather;
-            this.updatedAtMillis = updatedAtMillis;
+            this.fetchedAtMillis = fetchedAtMillis;
             this.live = live;
+            this.apiSource = apiSource;
             this.statusMessage = statusMessage;
         }
     }

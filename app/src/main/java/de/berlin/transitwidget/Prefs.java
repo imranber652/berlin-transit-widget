@@ -3,6 +3,12 @@ package de.berlin.transitwidget;
 import android.content.Context;
 import android.content.SharedPreferences;
 
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.util.ArrayList;
+import java.util.List;
+
 public final class Prefs {
     private static final String NAME = "berlin_transit_prefs";
 
@@ -11,6 +17,10 @@ public final class Prefs {
     public static final double DEFAULT_LAT = 52.521508;
     public static final double DEFAULT_LON = 13.411267;
     public static final String DEFAULT_CUBE_IP = "192.168.178.51";
+
+    public static final int GROUP_BOTH_WAYS = 0;
+    public static final int GROUP_RAW = 1;
+    public static final int GROUP_ONE_LINE = 2;
 
     private static SharedPreferences sp(Context ctx) {
         return ctx.getApplicationContext().getSharedPreferences(NAME, Context.MODE_PRIVATE);
@@ -24,21 +34,88 @@ public final class Prefs {
         return sp(ctx).getString("stop_name", DEFAULT_STOP_NAME);
     }
 
+    public static String getStopKind(Context ctx) {
+        return sp(ctx).getString("stop_kind", "stop");
+    }
+
     public static double getLat(Context ctx) {
-        return Double.parseDouble(sp(ctx).getString("lat", String.valueOf(DEFAULT_LAT)));
+        try {
+            return Double.parseDouble(sp(ctx).getString("lat", String.valueOf(DEFAULT_LAT)));
+        } catch (Exception e) {
+            return DEFAULT_LAT;
+        }
     }
 
     public static double getLon(Context ctx) {
-        return Double.parseDouble(sp(ctx).getString("lon", String.valueOf(DEFAULT_LON)));
+        try {
+            return Double.parseDouble(sp(ctx).getString("lon", String.valueOf(DEFAULT_LON)));
+        } catch (Exception e) {
+            return DEFAULT_LON;
+        }
     }
 
-    public static void setStop(Context ctx, String id, String name, double lat, double lon) {
+    public static void setHomeAnchor(Context ctx, String id, String name, String kind,
+                                     double lat, double lon) {
         sp(ctx).edit()
-                .putString("stop_id", id)
-                .putString("stop_name", name)
+                .putString("stop_id", id == null ? "" : id)
+                .putString("stop_name", name == null ? DEFAULT_STOP_NAME : name)
+                .putString("stop_kind", kind == null ? "stop" : kind)
                 .putString("lat", String.valueOf(lat))
                 .putString("lon", String.valueOf(lon))
                 .apply();
+    }
+
+    public static void saveNearbyStops(Context ctx, List<TransitModels.StopItem> stops) {
+        JSONArray arr = new JSONArray();
+        for (TransitModels.StopItem s : stops) {
+            try {
+                JSONObject o = new JSONObject();
+                o.put("id", s.id);
+                o.put("name", s.name);
+                o.put("lat", s.lat);
+                o.put("lon", s.lon);
+                o.put("dist", s.distanceM);
+                arr.put(o);
+            } catch (Exception ignored) { }
+        }
+        sp(ctx).edit().putString("nearby_stops_json", arr.toString()).apply();
+    }
+
+    public static List<TransitModels.StopItem> getActiveStops(Context ctx) {
+        List<TransitModels.StopItem> out = new ArrayList<>();
+        int radius = getNearbyRadiusM(ctx);
+        if (radius > 0) {
+            String raw = sp(ctx).getString("nearby_stops_json", "");
+            if (!raw.isEmpty()) {
+                try {
+                    JSONArray arr = new JSONArray(raw);
+                    for (int i = 0; i < arr.length(); i++) {
+                        JSONObject o = arr.optJSONObject(i);
+                        if (o == null) continue;
+                        String id = o.optString("id", "");
+                        String name = o.optString("name", "");
+                        if (id.isEmpty() || name.isEmpty()) continue;
+                        out.add(new TransitModels.StopItem(
+                                id, name, "stop",
+                                o.optDouble("lat", getLat(ctx)),
+                                o.optDouble("lon", getLon(ctx)),
+                                o.optInt("dist", 0)));
+                    }
+                } catch (Exception ignored) { }
+            }
+        }
+        if (out.isEmpty()) {
+            String id = getStopId(ctx);
+            if (!id.isEmpty() && "stop".equals(getStopKind(ctx))) {
+                out.add(new TransitModels.StopItem(
+                        id, getStopName(ctx), "stop", getLat(ctx), getLon(ctx), 0));
+            }
+        }
+        return out;
+    }
+
+    public static int getNearbyRadiusM(Context ctx) {
+        return sp(ctx).getInt("nearby_radius_m", 600);
     }
 
     public static boolean showSubway(Context ctx) { return sp(ctx).getBoolean("m_subway", true); }
@@ -46,23 +123,69 @@ public final class Prefs {
     public static boolean showRegional(Context ctx) { return sp(ctx).getBoolean("m_regional", true); }
     public static boolean showTram(Context ctx) { return sp(ctx).getBoolean("m_tram", true); }
     public static boolean showBus(Context ctx) { return sp(ctx).getBoolean("m_bus", true); }
-    public static boolean groupByLine(Context ctx) { return sp(ctx).getBoolean("group_lines", true); }
-    public static boolean showWeatherHeader(Context ctx) { return sp(ctx).getBoolean("show_weather", true); }
-    public static int getMaxRows(Context ctx) { return sp(ctx).getInt("max_rows", 4); }
-    public static int getRefreshSec(Context ctx) { return Math.max(60, sp(ctx).getInt("refresh_sec", 60)); }
 
-    public static boolean isCubeEnabled(Context ctx) { return sp(ctx).getBoolean("cube_enabled", false); }
-    public static String getCubeIp(Context ctx) { return sp(ctx).getString("cube_ip", DEFAULT_CUBE_IP); }
-    public static int getCubeIntervalSec(Context ctx) { return Math.max(60, sp(ctx).getInt("cube_interval_sec", 120)); }
-    public static long getLastCubePushMs(Context ctx) { return sp(ctx).getLong("last_cube_push_ms", 0L); }
-    public static void setLastCubePushMs(Context ctx, long ms) {
-        sp(ctx).edit().putLong("last_cube_push_ms", ms).apply();
+    public static int getGroupMode(Context ctx) {
+        return sp(ctx).getInt("group_mode", GROUP_BOTH_WAYS);
     }
 
-    public static void saveOptions(Context ctx, boolean subway, boolean suburban, boolean regional,
-                                   boolean tram, boolean bus, boolean groupLines, boolean weather,
-                                   int maxRows, int refreshSec, boolean cubeEnabled,
-                                   String cubeIp, int cubeIntervalSec) {
+    public static boolean showStationOnCards(Context ctx) {
+        return sp(ctx).getBoolean("show_station_cards", true);
+    }
+
+    public static boolean showWeatherHeader(Context ctx) {
+        return sp(ctx).getBoolean("show_weather", true);
+    }
+
+    public static int getMaxRows(Context ctx) {
+        return sp(ctx).getInt("max_rows", 6);
+    }
+
+    public static int getRefreshSec(Context ctx) {
+        return Math.max(30, sp(ctx).getInt("refresh_sec", 60));
+    }
+
+    public static boolean isKeepAliveEnabled(Context ctx) {
+        return sp(ctx).getBoolean("keep_alive_service", true);
+    }
+
+    public static boolean isCubeEnabled(Context ctx) {
+        return sp(ctx).getBoolean("cube_enabled", false);
+    }
+
+    public static boolean isCubeOnlyOnChange(Context ctx) {
+        return sp(ctx).getBoolean("cube_only_change", true);
+    }
+
+    public static String getCubeIp(Context ctx) {
+        return sp(ctx).getString("cube_ip", DEFAULT_CUBE_IP);
+    }
+
+    public static int getCubeIntervalSec(Context ctx) {
+        return Math.max(30, sp(ctx).getInt("cube_interval_sec", 90));
+    }
+
+    public static long getLastCubePushMs(Context ctx) {
+        return sp(ctx).getLong("last_cube_push_ms", 0L);
+    }
+
+    public static String getLastCubeHash(Context ctx) {
+        return sp(ctx).getString("last_cube_hash", "");
+    }
+
+    public static void saveCubePushState(Context ctx, long ms, String hash) {
+        sp(ctx).edit()
+                .putLong("last_cube_push_ms", ms)
+                .putString("last_cube_hash", hash == null ? "" : hash)
+                .apply();
+    }
+
+    public static void saveOptions(Context ctx, boolean keepAlive, int refreshSec,
+                                   int radiusM, boolean subway, boolean suburban,
+                                   boolean regional, boolean tram, boolean bus,
+                                   int groupMode, int maxRows, boolean showStation,
+                                   boolean weather, boolean cubeEnabled,
+                                   boolean cubeOnlyChange, String cubeIp,
+                                   int cubeIntervalSec) {
         String cleanIp = cubeIp == null ? DEFAULT_CUBE_IP : cubeIp.trim()
                 .replace("http://", "").replace("https://", "");
         while (cleanIp.endsWith("/")) {
@@ -71,18 +194,22 @@ public final class Prefs {
         if (cleanIp.isEmpty()) cleanIp = DEFAULT_CUBE_IP;
 
         sp(ctx).edit()
+                .putBoolean("keep_alive_service", keepAlive)
+                .putInt("refresh_sec", Math.max(30, refreshSec))
+                .putInt("nearby_radius_m", Math.max(0, radiusM))
                 .putBoolean("m_subway", subway)
                 .putBoolean("m_suburban", suburban)
                 .putBoolean("m_regional", regional)
                 .putBoolean("m_tram", tram)
                 .putBoolean("m_bus", bus)
-                .putBoolean("group_lines", groupLines)
+                .putInt("group_mode", groupMode)
+                .putInt("max_rows", Math.max(3, Math.min(8, maxRows)))
+                .putBoolean("show_station_cards", showStation)
                 .putBoolean("show_weather", weather)
-                .putInt("max_rows", maxRows)
-                .putInt("refresh_sec", Math.max(60, refreshSec))
                 .putBoolean("cube_enabled", cubeEnabled)
+                .putBoolean("cube_only_change", cubeOnlyChange)
                 .putString("cube_ip", cleanIp)
-                .putInt("cube_interval_sec", Math.max(60, cubeIntervalSec))
+                .putInt("cube_interval_sec", Math.max(30, cubeIntervalSec))
                 .apply();
     }
 
@@ -100,18 +227,23 @@ public final class Prefs {
                 .apply();
     }
 
-    public static String getLastDepsJson(Context ctx) {
-        return sp(ctx).getString("last_deps_json", "");
+    public static String getLastDepsCache(Context ctx) {
+        return sp(ctx).getString("last_multi_deps_v2", "");
     }
 
     public static long getLastDepsTs(Context ctx) {
-        return sp(ctx).getLong("last_deps_ts", 0L);
+        return sp(ctx).getLong("last_multi_deps_ts", 0L);
     }
 
-    public static void saveLastDepsJson(Context ctx, String json, long tsMs) {
+    public static String getLastApiSource(Context ctx) {
+        return sp(ctx).getString("last_api_src", "BVG");
+    }
+
+    public static void saveLastDepsCache(Context ctx, String json, long tsMs, String apiSource) {
         sp(ctx).edit()
-                .putString("last_deps_json", json)
-                .putLong("last_deps_ts", tsMs)
+                .putString("last_multi_deps_v2", json)
+                .putLong("last_multi_deps_ts", tsMs)
+                .putString("last_api_src", apiSource == null ? "BVG" : apiSource)
                 .apply();
     }
 }

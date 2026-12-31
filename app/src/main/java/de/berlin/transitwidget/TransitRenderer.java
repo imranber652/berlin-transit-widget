@@ -28,7 +28,6 @@ public final class TransitRenderer {
 
     private static final Map<String, Integer> LINE_COLORS = new HashMap<>();
     static {
-        // BVG U-Bahn (U5 warm brown matches screenshot)
         LINE_COLORS.put("U1", 0xFF55A822);
         LINE_COLORS.put("U2", 0xFFDA421E);
         LINE_COLORS.put("U3", 0xFF007A5B);
@@ -38,7 +37,7 @@ public final class TransitRenderer {
         LINE_COLORS.put("U7", 0xFF3B82B8);
         LINE_COLORS.put("U8", 0xFF1D4E89);
         LINE_COLORS.put("U9", 0xFFE86F17);
-        // S-Bahn Transit-app vivid card colors
+
         LINE_COLORS.put("S1", 0xFFDA6BA2);
         LINE_COLORS.put("S2", 0xFF007734);
         LINE_COLORS.put("S3", 0xFF0066AD);
@@ -61,21 +60,39 @@ public final class TransitRenderer {
         Integer exact = LINE_COLORS.get(d.lineName);
         if (exact != null) return exact;
         if (d.lineName.startsWith("M") && ("tram".equals(d.product) || "bus".equals(d.product))) {
-            return 0xFFFF7A00; // MetroTram / MetroBus bright orange
+            return 0xFFFF7A00;
         }
         switch (d.product) {
-            case "regional": return 0xFFD80D1B; // DB red
-            case "suburban": return 0xFF008D4F; // S-Bahn green
-            case "subway":   return 0xFF1D4E89; // U-Bahn blue
-            case "tram":     return 0xFFE65100; // Tram orange
+            case "regional": return 0xFFD80D1B;
+            case "suburban": return 0xFF008D4F;
+            case "subway":   return 0xFF1D4E89;
+            case "tram":     return 0xFFE65100;
             case "bus":
-            default:         return 0xFFB0008C; // Standard bus magenta
+            default:         return 0xFFB0008C;
         }
     }
 
+    public static String computeCubeSignature(TransitModels.Snapshot snap, int maxRows) {
+        long nowMs = System.currentTimeMillis();
+        String clock = HH_MM.format(ZonedDateTime.now(BERLIN_TZ));
+        StringBuilder sb = new StringBuilder();
+        sb.append(clock).append("|").append(snap.live ? 1 : 0).append("|");
+        if (snap.weather != null && snap.weather.valid) {
+            sb.append(snap.weather.tempC).append(":").append(snap.weather.weatherCode);
+        }
+        int n = Math.min(maxRows, snap.departures.size());
+        for (int i = 0; i < n; i++) {
+            TransitModels.Departure d = snap.departures.get(i);
+            int mins = Math.max(0, (int) ((d.epochMillis - nowMs) / 60_000L));
+            sb.append("|").append(d.lineName).append(":").append(shortStation(d.stopName))
+              .append(":").append(d.direction).append(":").append(mins);
+        }
+        return sb.toString();
+    }
+
     public static Bitmap render(TransitModels.Snapshot snap, int width, int height,
-                                int maxRows, boolean showHeader, boolean isCube) {
-        // RGB_565 keeps IPC bitmap compact (~2 bytes/pixel) and razor sharp
+                                int maxRows, boolean showHeader, boolean showStation,
+                                boolean isCube) {
         Bitmap bmp = Bitmap.createBitmap(width, height,
                 isCube ? Bitmap.Config.ARGB_8888 : Bitmap.Config.RGB_565);
         Canvas c = new Canvas(bmp);
@@ -84,9 +101,8 @@ public final class TransitRenderer {
         float s = Math.min(width, height) / 360f;
         Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         TextPaint tp = new TextPaint(Paint.ANTI_ALIAS_FLAG);
-        tp.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
 
-        int headerH = showHeader ? Math.round(height * (isCube ? 0.18f : 0.19f)) : 0;
+        int headerH = showHeader ? Math.round(height * (isCube ? 0.19f : (maxRows >= 6 ? 0.155f : 0.18f))) : 0;
 
         if (showHeader) {
             p.setShader(new LinearGradient(0, 0, width, headerH,
@@ -94,10 +110,9 @@ public final class TransitRenderer {
             c.drawRect(0, 0, width, headerH, p);
             p.setShader(null);
 
-            // White navigation dart icon on left
             float padX = 12 * s;
-            float dartCy = headerH * 0.42f;
-            float dartSz = 10 * s;
+            float dartCy = headerH * 0.41f;
+            float dartSz = 9.5f * s;
             Path dart = new Path();
             dart.moveTo(padX, dartCy);
             dart.lineTo(padX + dartSz * 1.4f, dartCy - dartSz * 0.7f);
@@ -108,14 +123,11 @@ public final class TransitRenderer {
             p.setStyle(Paint.Style.FILL);
             c.drawPath(dart, p);
 
-            // Clock + weather on right
-            ZonedDateTime nowBerlin = ZonedDateTime.now(BERLIN_TZ);
-            String clockStr = HH_MM.format(nowBerlin);
-
+            String clockStr = HH_MM.format(ZonedDateTime.now(BERLIN_TZ));
             tp.setTextAlign(Paint.Align.RIGHT);
             tp.setColor(Color.WHITE);
             tp.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
-            tp.setTextSize(Math.max(18f, headerH * 0.39f));
+            tp.setTextSize(Math.max(17f, headerH * 0.40f));
             float clockW = tp.measureText(clockStr);
             float rightX = width - 12 * s;
             c.drawText(clockStr, rightX, headerH * 0.46f, tp);
@@ -123,44 +135,41 @@ public final class TransitRenderer {
             String weatherText = snap.weather != null && snap.weather.valid
                     ? (snap.weather.tempC + "°C " + weatherLabel(snap.weather.weatherCode))
                     : "Berlin";
-            tp.setTextSize(Math.max(11f, headerH * 0.21f));
+            tp.setTextSize(Math.max(10f, headerH * 0.22f));
             tp.setColor(0xFFFCE4FF);
             tp.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.NORMAL));
             float wTextW = tp.measureText(weatherText);
-            c.drawText(weatherText, rightX, headerH * 0.78f, tp);
+            c.drawText(weatherText, rightX, headerH * 0.79f, tp);
 
-            // Small weather dot/sun icon left of weather label
             if (snap.weather != null && snap.weather.valid) {
-                drawMiniWeatherIcon(c, rightX - wTextW - 11 * s, headerH * 0.70f, 5.5f * s,
+                drawMiniWeatherIcon(c, rightX - wTextW - 11 * s, headerH * 0.71f, 5.2f * s,
                         snap.weather.weatherCode, p);
             }
 
-            // Stop name + live status dot on left (reserve full clock/weather column width)
             float rightReserve = Math.max(clockW, wTextW + 20 * s);
-            float maxNameW = Math.max(70f, width - padX - dartSz * 2f - rightReserve - 18 * s);
+            float maxNameW = Math.max(70f, width - padX - dartSz * 2f - rightReserve - 16 * s);
 
             tp.setTextAlign(Paint.Align.LEFT);
             tp.setColor(Color.WHITE);
             tp.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
-            tp.setTextSize(Math.max(14f, headerH * 0.31f));
-            String stopShort = TextUtils.ellipsize(snap.stopName, tp, maxNameW,
+            tp.setTextSize(Math.max(13f, headerH * 0.30f));
+            String title = TextUtils.ellipsize(snap.headerLabel, tp, maxNameW,
                     TextUtils.TruncateAt.END).toString();
             float nameX = padX + dartSz * 1.85f;
-            c.drawText(stopShort, nameX, headerH * 0.46f, tp);
+            c.drawText(title, nameX, headerH * 0.46f, tp);
 
-            // Status dot + LIVE / cached time
-            float dotR = 3.5f * s;
+            float dotR = 3.2f * s;
             p.setColor(snap.live ? 0xFF22E568 : 0xFFFFB300);
-            c.drawCircle(nameX + dotR, headerH * 0.72f, dotR, p);
+            c.drawCircle(nameX + dotR, headerH * 0.73f, dotR, p);
 
-            tp.setTextSize(Math.max(10f, headerH * 0.19f));
+            tp.setTextSize(Math.max(9.5f, headerH * 0.20f));
             tp.setColor(0xFFFCE4FF);
             tp.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.NORMAL));
-            String updTime = HH_MM.format(Instant.ofEpochMilli(snap.updatedAtMillis).atZone(BERLIN_TZ));
-            String statusTxt = (snap.live ? "LIVE · " : "OFFLINE · ") + updTime;
-            c.drawText(statusTxt, nameX + dotR * 3f, headerH * 0.78f, tp);
+            String updTime = HH_MM.format(Instant.ofEpochMilli(snap.fetchedAtMillis).atZone(BERLIN_TZ));
+            String stLabel = (!isCube && snap.stationCount > 1) ? (" · " + snap.stationCount + " st") : "";
+            String statusTxt = (snap.live ? "LIVE " : "CACHED ") + updTime + stLabel;
+            c.drawText(statusTxt, nameX + dotR * 3f, headerH * 0.79f, tp);
 
-            // Subtle bottom accent hairline
             p.setColor(0x44FFFFFF);
             c.drawRect(0, headerH - Math.max(1f, s), width, headerH, p);
         }
@@ -173,7 +182,7 @@ public final class TransitRenderer {
             tp.setTextAlign(Paint.Align.CENTER);
             tp.setColor(0xFFE0E0EA);
             tp.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
-            tp.setTextSize(17 * s);
+            tp.setTextSize(16 * s);
             c.drawText("No live departures", width / 2f, bodyTop + bodyH * 0.44f, tp);
             tp.setTextSize(11 * s);
             tp.setColor(0xFFA0A0B0);
@@ -186,6 +195,8 @@ public final class TransitRenderer {
 
         long nowMs = System.currentTimeMillis();
         float rowH = (float) bodyH / (float) count;
+        boolean compact = rowH < 64 * s;
+        boolean showFooterLine = showStation && !compact && snap.stationCount > 1;
 
         for (int i = 0; i < count; i++) {
             TransitModels.Departure d = snap.departures.get(i);
@@ -193,37 +204,32 @@ public final class TransitRenderer {
             float bot = top + rowH;
             int bg = cardColor(d);
 
-            // Full-bleed color block
             p.setColor(bg);
             p.setStyle(Paint.Style.FILL);
             c.drawRect(0, top, width, bot, p);
 
-            // Subtle top-left watermark for U-Bahn (matching U5 screenshot!)
             if ("subway".equals(d.product)) {
                 c.save();
                 c.clipRect(0, top, width, bot);
                 tp.setTextAlign(Paint.Align.LEFT);
-                tp.setColor(0x1C000000);
+                tp.setColor(0x18000000);
                 tp.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
-                tp.setTextSize(rowH * 0.95f);
-                c.drawText(d.lineName, 4 * s, top + rowH * 0.78f, tp);
+                tp.setTextSize(rowH * 0.92f);
+                c.drawText(d.lineName, 4 * s, top + rowH * 0.80f, tp);
                 c.restore();
             }
 
-            // Subtle hairline between cards
             if (i > 0) {
-                p.setColor(0x33000000);
+                p.setColor(0x38000000);
                 c.drawRect(0, top, width, top + Math.max(1f, s), p);
             }
 
-            float padX = 11 * s;
-            float badgeTop = top + rowH * 0.14f;
-            float badgeH = Math.min(rowH * 0.36f, 32 * s);
+            float padX = 10 * s;
+            float badgeTop = top + rowH * (compact ? 0.11f : 0.10f);
+            float badgeH = Math.min(rowH * (compact ? 0.42f : 0.34f), compact ? 26 * s : 30 * s);
             float badgeMidY = badgeTop + badgeH / 2f;
 
-            // Mode-specific authentic logo badges
             if ("regional".equals(d.product)) {
-                // DB white diamond + Bahn + bold line name
                 float r = badgeH * 0.62f;
                 float cx = padX + r;
                 Path diamond = new Path();
@@ -238,17 +244,16 @@ public final class TransitRenderer {
                 tp.setTextAlign(Paint.Align.CENTER);
                 tp.setColor(bg);
                 tp.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
-                tp.setTextSize(Math.max(7.5f, badgeH * 0.27f));
+                tp.setTextSize(Math.max(7f, badgeH * 0.27f));
                 c.drawText("Bahn", cx, badgeMidY + tp.getTextSize() * 0.36f, tp);
 
                 tp.setTextAlign(Paint.Align.LEFT);
                 tp.setColor(Color.WHITE);
-                tp.setTextSize(Math.max(15f, badgeH * 0.96f));
-                c.drawText(d.lineName, cx + r + 8 * s, badgeMidY + tp.getTextSize() * 0.35f, tp);
+                tp.setTextSize(Math.max(13f, badgeH * 0.92f));
+                c.drawText(d.lineName, cx + r + 7 * s, badgeMidY + tp.getTextSize() * 0.35f, tp);
 
             } else if (d.lineName.startsWith("M")
                     && ("tram".equals(d.product) || "bus".equals(d.product))) {
-                // Orange MetroBus / MetroTram circular M badge
                 float r = badgeH * 0.52f;
                 float cx = padX + r;
                 p.setColor(Color.WHITE);
@@ -257,22 +262,21 @@ public final class TransitRenderer {
                 tp.setTextAlign(Paint.Align.CENTER);
                 tp.setColor(bg);
                 tp.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD_ITALIC));
-                tp.setTextSize(Math.max(11f, badgeH * 0.68f));
+                tp.setTextSize(Math.max(10f, badgeH * 0.68f));
                 c.drawText("M", cx, badgeMidY + tp.getTextSize() * 0.36f, tp);
 
                 tp.setTextAlign(Paint.Align.LEFT);
                 tp.setColor(Color.WHITE);
                 tp.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
-                tp.setTextSize(Math.max(15f, badgeH * 0.96f));
+                tp.setTextSize(Math.max(13f, badgeH * 0.92f));
                 c.drawText(d.lineName.substring(1), cx + r + 6 * s,
                         badgeMidY + tp.getTextSize() * 0.35f, tp);
 
             } else if ("suburban".equals(d.product)) {
-                // S-Bahn white stadium pill
                 tp.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
-                tp.setTextSize(Math.max(13f, badgeH * 0.72f));
+                tp.setTextSize(Math.max(11.5f, badgeH * 0.72f));
                 float tw = tp.measureText(d.lineName);
-                float pillW = Math.max(badgeH * 1.9f, tw + 16 * s);
+                float pillW = Math.max(badgeH * 1.85f, tw + 14 * s);
                 RectF rect = new RectF(padX, badgeTop, padX + pillW, badgeTop + badgeH);
                 p.setColor(Color.WHITE);
                 c.drawRoundRect(rect, badgeH / 2f, badgeH / 2f, p);
@@ -282,11 +286,10 @@ public final class TransitRenderer {
                 c.drawText(d.lineName, rect.centerX(), badgeMidY + tp.getTextSize() * 0.36f, tp);
 
             } else if ("subway".equals(d.product)) {
-                // U-Bahn crisp white rounded rectangle
                 tp.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
-                tp.setTextSize(Math.max(13f, badgeH * 0.72f));
+                tp.setTextSize(Math.max(11.5f, badgeH * 0.72f));
                 float tw = tp.measureText(d.lineName);
-                float boxW = Math.max(badgeH * 1.5f, tw + 14 * s);
+                float boxW = Math.max(badgeH * 1.45f, tw + 12 * s);
                 RectF rect = new RectF(padX, badgeTop, padX + boxW, badgeTop + badgeH);
                 p.setColor(Color.WHITE);
                 c.drawRoundRect(rect, 5 * s, 5 * s, p);
@@ -296,95 +299,118 @@ public final class TransitRenderer {
                 c.drawText(d.lineName, rect.centerX(), badgeMidY + tp.getTextSize() * 0.36f, tp);
 
             } else {
-                // Bus / standard Tram bold white line number
                 tp.setTextAlign(Paint.Align.LEFT);
                 tp.setColor(Color.WHITE);
                 tp.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
-                tp.setTextSize(Math.max(17f, badgeH * 1.05f));
+                tp.setTextSize(Math.max(14f, badgeH * 1.0f));
                 c.drawText(d.lineName, padX, badgeMidY + tp.getTextSize() * 0.35f, tp);
             }
 
-            // Right-side live countdown + radio signal arcs
             long diffSec = (d.epochMillis - nowMs) / 1000L;
             int mins = Math.max(0, (int) (diffSec / 60L));
-            float rightX = width - 11 * s;
+            float rightX = width - 10 * s;
 
             if (d.realtime) {
-                drawLiveSignalArcs(c, rightX - 2 * s, top + rowH * 0.16f, s, p);
+                drawLiveSignalArcs(c, rightX - 1 * s, top + rowH * (compact ? 0.14f : 0.13f), s, p);
             }
 
+            float minBaseline = top + rowH * (compact ? 0.49f : 0.45f);
             if (mins <= 59) {
                 tp.setTextAlign(Paint.Align.RIGHT);
                 tp.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.NORMAL));
-                tp.setTextSize(Math.max(9.5f, rowH * 0.16f));
+                tp.setTextSize(Math.max(9f, rowH * (compact ? 0.19f : 0.16f)));
                 tp.setColor(0xEEFFFFFF);
                 float unitW = tp.measureText("min");
-                c.drawText("min", rightX, top + rowH * 0.48f, tp);
+                c.drawText("min", rightX, minBaseline, tp);
 
                 tp.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
-                tp.setTextSize(Math.max(20f, rowH * 0.48f));
+                tp.setTextSize(Math.max(18f, rowH * (compact ? 0.46f : 0.43f)));
                 tp.setColor(Color.WHITE);
-                String minStr = String.valueOf(mins);
-                c.drawText(minStr, rightX - unitW - 3 * s, top + rowH * 0.48f, tp);
+                c.drawText(String.valueOf(mins), rightX - unitW - 3 * s, minBaseline, tp);
             } else {
                 String hhmm = HH_MM.format(Instant.ofEpochMilli(d.epochMillis).atZone(BERLIN_TZ));
                 tp.setTextAlign(Paint.Align.RIGHT);
                 tp.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
-                tp.setTextSize(Math.max(15f, rowH * 0.30f));
+                tp.setTextSize(Math.max(13f, rowH * 0.28f));
                 tp.setColor(Color.WHITE);
-                c.drawText(hhmm, rightX, top + rowH * 0.45f, tp);
+                c.drawText(hhmm, rightX, minBaseline, tp);
             }
 
-            // Extra grouped minutes & delay chip on bottom right
             StringBuilder subRight = new StringBuilder();
             if (d.delaySec >= 120) {
                 subRight.append("+").append(d.delaySec / 60).append("m");
             }
-            if (!d.extraMinutes.isEmpty()) {
+            if (!d.extraEpochs.isEmpty()) {
                 if (subRight.length() > 0) subRight.append("  ");
-                subRight.append("next ");
-                for (int k = 0; k < d.extraMinutes.size(); k++) {
+                for (int k = 0; k < d.extraEpochs.size(); k++) {
+                    int em = Math.max(0, (int) ((d.extraEpochs.get(k) - nowMs) / 60_000L));
                     if (k > 0) subRight.append(", ");
-                    subRight.append(d.extraMinutes.get(k));
+                    subRight.append(em);
                 }
                 subRight.append("m");
             }
+
             float rightSubW = 0f;
-            if (subRight.length() > 0 && rowH >= 48 * s) {
+            float dirCenterY = top + rowH * (compact ? 0.77f : (showFooterLine ? 0.59f : 0.73f));
+            if (subRight.length() > 0) {
                 tp.setTextAlign(Paint.Align.RIGHT);
                 tp.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.NORMAL));
-                tp.setTextSize(Math.max(9.5f, rowH * 0.16f));
-                tp.setColor(d.delaySec >= 120 ? 0xFFFFE57F : 0xDDFFFFFF);
+                tp.setTextSize(Math.max(8.5f, rowH * (compact ? 0.20f : 0.16f)));
+                tp.setColor(d.delaySec >= 120 ? 0xFFFFE57F : 0xEEFFFFFF);
                 String sr = subRight.toString();
-                c.drawText(sr, rightX, top + rowH * 0.80f, tp);
-                rightSubW = tp.measureText(sr) + 10 * s;
+                c.drawText(sr, rightX, dirCenterY + tp.getTextSize() * 0.36f, tp);
+                rightSubW = tp.measureText(sr) + 8 * s;
             }
 
-            // Direction row with white arrow circle
-            float arrowR = Math.max(5.5f, Math.min(8f * s, rowH * 0.11f));
-            float arrowCy = top + rowH * 0.74f;
+            float arrowR = Math.max(4.5f, Math.min(7.2f * s, rowH * 0.12f));
             float arrowCx = padX + arrowR;
-            drawRightArrowCircle(c, arrowCx, arrowCy, arrowR, bg, p);
+            drawRightArrowCircle(c, arrowCx, dirCenterY, arrowR, bg, p);
+
+            String dirLabel = d.direction;
+            if (compact && showStation && snap.stationCount > 1) {
+                dirLabel = d.direction + "  ·  " + shortStation(d.stopName);
+            }
 
             tp.setTextAlign(Paint.Align.LEFT);
             tp.setColor(Color.WHITE);
             tp.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
-            tp.setTextSize(Math.max(11f, Math.min(16f * s, rowH * 0.21f)));
-            float maxDirW = Math.max(60f, width - (arrowCx + arrowR + 7 * s) - Math.max(rightSubW, 14 * s) - 6 * s);
-            String dirShort = TextUtils.ellipsize(d.direction, tp, maxDirW,
+            tp.setTextSize(Math.max(10f, Math.min(15f * s, rowH * (compact ? 0.23f : 0.20f))));
+            float maxDirW = Math.max(55f, width - (arrowCx + arrowR + 6 * s) - Math.max(rightSubW, 12 * s) - 6 * s);
+            String dirShort = TextUtils.ellipsize(dirLabel, tp, maxDirW,
                     TextUtils.TruncateAt.END).toString();
-            c.drawText(dirShort, arrowCx + arrowR + 6 * s, arrowCy + tp.getTextSize() * 0.36f, tp);
+            c.drawText(dirShort, arrowCx + arrowR + 5 * s, dirCenterY + tp.getTextSize() * 0.36f, tp);
+
+            if (showFooterLine) {
+                tp.setTextAlign(Paint.Align.LEFT);
+                tp.setColor(0xDDFCEBFF);
+                tp.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.NORMAL));
+                tp.setTextSize(Math.max(8.5f, Math.min(12f * s, rowH * 0.15f)));
+                String stText = shortStation(d.stopName);
+                if (d.stopDistanceM > 0) {
+                    stText = stText + " · " + d.stopDistanceM + "m";
+                }
+                String stShort = TextUtils.ellipsize(stText, tp, width - 20 * s,
+                        TextUtils.TruncateAt.END).toString();
+                c.drawText(stShort, padX, top + rowH * 0.87f, tp);
+            }
         }
 
         return bmp;
     }
 
     public static byte[] renderCubeJpeg(TransitModels.Snapshot snap) {
-        Bitmap bmp = render(snap, 240, 240, 3, true, true);
+        Bitmap bmp = render(snap, 240, 240, 3, true, true, true);
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         bmp.compress(Bitmap.CompressFormat.JPEG, 88, out);
         bmp.recycle();
         return out.toByteArray();
+    }
+
+    private static String shortStation(String name) {
+        if (name == null) return "";
+        return name.replace(" (Berlin)", "")
+                .replace("Bahnhof", "Bhf")
+                .replace("Straße", "Str.");
     }
 
     private static void drawRightArrowCircle(Canvas c, float cx, float cy, float r, int fgColor, Paint p) {
@@ -393,7 +419,7 @@ public final class TransitRenderer {
         c.drawCircle(cx, cy, r, p);
 
         p.setColor(fgColor);
-        p.setStrokeWidth(Math.max(1.5f, r * 0.26f));
+        p.setStrokeWidth(Math.max(1.4f, r * 0.26f));
         p.setStrokeCap(Paint.Cap.ROUND);
         c.drawLine(cx - r * 0.45f, cy, cx + r * 0.35f, cy, p);
         Path head = new Path();
@@ -406,7 +432,7 @@ public final class TransitRenderer {
     private static void drawLiveSignalArcs(Canvas c, float x, float y, float s, Paint p) {
         p.setStyle(Paint.Style.STROKE);
         p.setColor(Color.WHITE);
-        p.setStrokeWidth(Math.max(1.4f, 1.8f * s));
+        p.setStrokeWidth(Math.max(1.3f, 1.7f * s));
         p.setStrokeCap(Paint.Cap.ROUND);
         c.drawArc(new RectF(x - 6 * s, y, x + 2 * s, y + 8 * s), 270, 90, false, p);
         c.drawArc(new RectF(x - 10 * s, y - 4 * s, x + 6 * s, y + 12 * s), 270, 90, false, p);
@@ -418,7 +444,7 @@ public final class TransitRenderer {
         if (code <= 1) {
             p.setColor(0xFFFFD54F);
             c.drawCircle(cx, cy, r, p);
-        } else if (code >= 51 && code <= 67 || (code >= 80 && code <= 99)) {
+        } else if ((code >= 51 && code <= 67) || (code >= 80 && code <= 99)) {
             p.setColor(0xFF81D4FA);
             c.drawCircle(cx - r * 0.35f, cy, r * 0.65f, p);
             c.drawCircle(cx + r * 0.3f, cy - r * 0.1f, r * 0.68f, p);

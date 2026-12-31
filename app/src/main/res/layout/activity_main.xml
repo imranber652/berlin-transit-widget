@@ -14,7 +14,7 @@
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Berlin Transit Live Widget"
+            android:text="Berlin Transit Live v2.0"
             android:textColor="@color/text_primary"
             android:textSize="22sp"
             android:textStyle="bold" />
@@ -24,31 +24,46 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
-            android:layout_marginBottom="12dp"
-            android:text="Ready — tap Refresh to load live BVG data."
+            android:layout_marginBottom="10dp"
+            android:text="Ready — tap Refresh to load live departures."
             android:textColor="@color/text_secondary"
             android:textSize="13sp" />
 
         <ImageView
             android:id="@+id/img_preview"
             android:layout_width="match_parent"
-            android:layout_height="260dp"
+            android:layout_height="280dp"
             android:layout_marginBottom="10dp"
             android:background="#FF000000"
             android:contentDescription="Widget preview"
             android:scaleType="fitCenter" />
 
-        <Button
-            android:id="@+id/btn_refresh_now"
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginBottom="16dp"
-            android:backgroundTint="@color/accent_magenta"
-            android:text="Refresh Widget Now"
-            android:textColor="#FFFFFFFF"
-            android:textStyle="bold" />
+            android:layout_marginBottom="14dp"
+            android:orientation="horizontal">
 
-        <!-- STOP SEARCH -->
+            <Button
+                android:id="@+id/btn_refresh_now"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="6dp"
+                android:layout_weight="1"
+                android:backgroundTint="@color/accent_magenta"
+                android:text="Refresh Live Now"
+                android:textColor="#FFFFFFFF"
+                android:textStyle="bold" />
+
+            <Button
+                android:id="@+id/btn_battery_settings"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="6dp"
+                android:layout_weight="1"
+                android:text="Battery Settings" />
+        </LinearLayout>
+
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -60,7 +75,54 @@
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Home Stop (BVG / VBB)"
+                android:text="Live Clock &amp; Background Sync"
+                android:textColor="@color/text_primary"
+                android:textSize="16sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:layout_marginBottom="6dp"
+                android:text="Redraws the StandBy Duo clock &amp; countdowns every exact minute and keeps pushing to GeekMagic even when this app window is closed."
+                android:textColor="@color/text_secondary"
+                android:textSize="12sp" />
+
+            <Switch
+                android:id="@+id/sw_keep_alive"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:checked="true"
+                android:text="Keep live sync service active"
+                android:textColor="#FFFFFFFF" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:text="Live API fetch interval"
+                android:textColor="@color/text_secondary"
+                android:textSize="13sp" />
+
+            <Spinner
+                android:id="@+id/sp_interval"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="12dp"
+            android:background="@color/card_dark"
+            android:orientation="vertical"
+            android:padding="14dp">
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Home Address / Nearby Stations"
                 android:textColor="@color/text_primary"
                 android:textSize="16sp"
                 android:textStyle="bold" />
@@ -70,10 +132,20 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="4dp"
-                android:layout_marginBottom="10dp"
-                android:text="Selected: S+U Alexanderplatz (900100003)"
+                android:text="Home: S+U Alexanderplatz"
                 android:textColor="@color/ok_green"
-                android:textSize="13sp" />
+                android:textSize="13sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tv_nearby_list"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="3dp"
+                android:layout_marginBottom="10dp"
+                android:text="Active stations: tap Find Nearby Stations below."
+                android:textColor="@color/text_secondary"
+                android:textSize="12sp" />
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -85,7 +157,7 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:hint="Search e.g. Friedrichsfelde"
+                    android:hint="Street address or station name"
                     android:imeOptions="actionSearch"
                     android:inputType="text"
                     android:singleLine="true"
@@ -106,9 +178,28 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="6dp"
                 android:orientation="vertical" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:text="Nearby stations walking radius"
+                android:textColor="@color/text_secondary"
+                android:textSize="13sp" />
+
+            <Spinner
+                android:id="@+id/sp_radius"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content" />
+
+            <Button
+                android:id="@+id/btn_rescan_nearby"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:text="Find Nearby Stations Around Selected" />
         </LinearLayout>
 
-        <!-- DISPLAY OPTIONS -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -121,7 +212,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="8dp"
-                android:text="Lines to Show"
+                android:text="Lines &amp; Both Directions"
                 android:textColor="@color/text_primary"
                 android:textSize="16sp"
                 android:textStyle="bold" />
@@ -182,13 +273,39 @@
                     android:layout_weight="1" />
             </LinearLayout>
 
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:text="Direction grouping mode"
+                android:textColor="@color/text_secondary"
+                android:textSize="13sp" />
+
+            <Spinner
+                android:id="@+id/sp_group_mode"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:text="Departure cards visible on StandBy Duo"
+                android:textColor="@color/text_secondary"
+                android:textSize="13sp" />
+
+            <Spinner
+                android:id="@+id/sp_rows"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content" />
+
             <Switch
-                android:id="@+id/sw_group_lines"
+                android:id="@+id/sw_show_station"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
                 android:checked="true"
-                android:text="Group by line (Transit-app style)"
+                android:text="Show station name + distance on cards"
                 android:textColor="#FFFFFFFF" />
 
             <Switch
@@ -199,33 +316,8 @@
                 android:checked="true"
                 android:text="Show clock &amp; live weather header"
                 android:textColor="#FFFFFFFF" />
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:text="Departure cards visible"
-                android:textColor="@color/text_secondary"
-                android:textSize="13sp" />
-            <Spinner
-                android:id="@+id/sp_rows"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content" />
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="10dp"
-                android:text="Widget auto-refresh interval"
-                android:textColor="@color/text_secondary"
-                android:textSize="13sp" />
-            <Spinner
-                android:id="@+id/sp_interval"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content" />
         </LinearLayout>
 
-        <!-- OPTIONAL GEEKMAGIC SMALLTV-ULTRA SYNC -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -247,7 +339,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="2dp"
                 android:layout_marginBottom="8dp"
-                android:text="Pushes a 240x240 JPEG over your local Wi-Fi (no Termux needed)."
+                android:text="Pushes a 240x240 JPEG over local Wi-Fi from the background service (skips identical frames to protect flash memory)."
                 android:textColor="@color/text_secondary"
                 android:textSize="12sp" />
 
@@ -257,6 +349,15 @@
                 android:layout_height="wrap_content"
                 android:checked="false"
                 android:text="Auto-push to cube clock"
+                android:textColor="#FFFFFFFF" />
+
+            <Switch
+                android:id="@+id/sw_cube_only_changed"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:checked="true"
+                android:text="Upload only when clock/minutes change"
                 android:textColor="#FFFFFFFF" />
 
             <EditText
@@ -274,9 +375,10 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="6dp"
-                android:text="Cube push interval (keep 90s+ for flash health)"
+                android:text="Cube minimum push interval (60s-90s+ recommended)"
                 android:textColor="@color/text_secondary"
                 android:textSize="12sp" />
+
             <Spinner
                 android:id="@+id/sp_cube_interval"
                 android:layout_width="match_parent"
@@ -296,7 +398,7 @@
             android:layout_height="wrap_content"
             android:layout_marginBottom="12dp"
             android:backgroundTint="#FF22A858"
-            android:text="Save &amp; Update Widget"
+            android:text="Save &amp; Start Live Sync"
             android:textColor="#FFFFFFFF"
             android:textStyle="bold" />
 
@@ -304,7 +406,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="24dp"
-            android:text="Tip: On StandBy Mode, open Duo layout -> add Third-Party Widget -> pick 'Berlin Transit Live'. Tap the top header bar of the widget to open Settings, or tap the colored cards to refresh now."
+            android:text="Tip: Tap Battery Settings above and set Berlin Transit Widget to 'Don't optimize'. On StandBy Duo, tap the top magenta bar to open Settings or tap the departure cards to refresh immediately."
             android:textColor="@color/text_secondary"
             android:textSize="12sp" />
 

@@ -14,8 +14,9 @@ public class BootReceiver extends BroadcastReceiver {
                 || Intent.ACTION_MY_PACKAGE_REPLACED.equals(action)) {
             AppWidgetManager mgr = AppWidgetManager.getInstance(context);
             int[] ids = mgr.getAppWidgetIds(new ComponentName(context, BerlinTransitWidget.class));
-            if (ids.length > 0 || Prefs.isCubeEnabled(context)) {
+            if (ids.length > 0 || Prefs.isCubeEnabled(context) || Prefs.isKeepAliveEnabled(context)) {
                 WidgetScheduler.scheduleNext(context);
+                TransitSyncService.ensureRunning(context);
             }
         }
     }

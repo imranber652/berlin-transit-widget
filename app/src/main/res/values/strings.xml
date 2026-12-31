@@ -2,5 +2,5 @@
 <resources>
     <string name="app_name">Berlin Transit Widget</string>
     <string name="widget_name">Berlin Transit Live</string>
-    <string name="widget_desc">Live BVG/VBB departures for StandBy Mode Duo and optional SmallTV-Ultra sync.</string>
+    <string name="widget_desc">Multi-station, both-directions live BVG/VBB widget for StandBy Mode Duo and GeekMagic SmallTV-Ultra.</string>
 </resources>

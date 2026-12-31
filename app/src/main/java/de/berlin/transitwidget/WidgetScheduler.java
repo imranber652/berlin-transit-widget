@@ -24,7 +24,7 @@ public final class WidgetScheduler {
         AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
         if (am == null) return;
         long triggerAt = System.currentTimeMillis() + (Prefs.getRefreshSec(ctx) * 1000L);
-        am.setAndAllowWhileIdle(AlarmManager.RTC, triggerAt, buildIntent(ctx));
+        am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, buildIntent(ctx));
     }
 
     public static void cancel(Context ctx) {
